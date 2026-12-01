@@ -5,6 +5,7 @@ import { useAccount, useConnect, useDisconnect, useWriteContract, useReadContrac
 import { Shield, Swords, Terminal, Wallet, Sparkles, Check, Flame, Trophy, PartyPopper, Volume2, VolumeX, Bot, ShieldAlert, LifeBuoy } from 'lucide-react';
 import DynamicDexDashboard from './DynamicDexDashboard';
 import GoldConfettiCelebration from './GoldConfettiCelebration';
+import SurvivalRun from './SurvivalRun';
 import { useTriumphantSound } from '../hooks/useTriumphantSound';
 
 const GAME_CONTRACT_ABI = [
@@ -220,6 +221,9 @@ export default function InteractiveRealm() {
             </div>
           </div>
         </div>
+
+        {/* Offline-first mini run. Completion is deliberately independent from wallet/mint confirmation. */}
+        <SurvivalRun selectedClass={selectedClass} onSelectClass={setSelectedClass} />
 
         {/* Wallet Connection / Alpha Interaction */}
         {!isConnected ? (
