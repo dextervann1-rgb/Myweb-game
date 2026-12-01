@@ -21,6 +21,7 @@ export interface UseTriumphantSoundReturn {
 export function useTriumphantSound(): UseTriumphantSoundReturn {
   const audioCtxRef = useRef<AudioContext | null>(null);
   const activeNodesRef = useRef<{ stop: (time?: number) => void }[]>([]);
+  const completionTimerRef = useRef<number | null>(null);
   const [isPlaying, setIsPlaying] = useState<boolean>(false);
   const [isMuted, setIsMuted] = useState<boolean>(() => {
     if (typeof window !== 'undefined') {
@@ -54,6 +55,8 @@ export function useTriumphantSound(): UseTriumphantSoundReturn {
       }
     });
     activeNodesRef.current = [];
+    if (completionTimerRef.current !== null && typeof window !== 'undefined') window.clearTimeout(completionTimerRef.current);
+    completionTimerRef.current = null;
     setIsPlaying(false);
   }, []);
 
@@ -211,8 +214,9 @@ export function useTriumphantSound(): UseTriumphantSoundReturn {
 
       // Reset isPlaying state after full fanfare completion
       const totalDurationMs = 2600;
-      setTimeout(() => {
+      completionTimerRef.current = window.setTimeout(() => {
         setIsPlaying(false);
+        activeNodesRef.current = [];
       }, totalDurationMs);
     } catch (err) {
       console.warn('Triumphant audio playback interrupted or unavailable:', err);

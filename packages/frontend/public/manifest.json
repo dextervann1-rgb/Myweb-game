@@ -4,6 +4,7 @@
   "id": "com.abbadivinevision.omega",
   "description": "Lore-driven survival universe and sanctuary on Base. Built in AI Studios. Ordained by Abba.",
   "start_url": "/",
+  "scope": "/",
   "display": "standalone",
   "orientation": "portrait-primary",
   "categories": ["games", "simulation", "entertainment"],
@@ -11,6 +12,12 @@
   "background_color": "#080B12",
   "theme_color": "#0A0E1A",
   "icons": [
+    {
+      "src": "/icons/icon-192x192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
     {
       "src": "/icons/icon-512x512.png",
       "sizes": "512x512",

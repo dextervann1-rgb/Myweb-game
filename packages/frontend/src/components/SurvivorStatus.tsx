@@ -1,8 +1,9 @@
 "use client";
+/* eslint-disable react-hooks/set-state-in-effect */
 
 import React, { useState, useEffect } from 'react';
-import { useAccount, useConnect, useDisconnect, useWriteContract, useReadContract } from 'wagmi';
-import { Shield, Wallet, Sparkles, CheckCircle2, Flame, ArrowRight, Loader2, Award } from 'lucide-react';
+import { useAccount, useConnect, useDisconnect, useWriteContract, useReadContract, useWaitForTransactionReceipt } from 'wagmi';
+import { Shield, Wallet, Sparkles, CheckCircle2, Loader2, Award } from 'lucide-react';
 
 const GAME_CONTRACT_ABI = [
   {
@@ -34,9 +35,11 @@ export default function SurvivorStatus() {
   const { address, isConnected } = useAccount();
   const { connect, connectors, isPending: isConnecting } = useConnect();
   const { disconnect } = useDisconnect();
-  const { writeContract, isPending: isMinting, data: txHash } = useWriteContract();
+  const { writeContract, isPending: isMinting, data: txHash, error: mintError } = useWriteContract();
+  const { data: receipt, isLoading: isConfirming, isSuccess: isConfirmed, isError: isReverted } = useWaitForTransactionReceipt({ hash: txHash });
 
   const [hasMinted, setHasMinted] = useState(false);
+  const [mintState, setMintState] = useState<'idle' | 'submitted' | 'confirmed' | 'reverted'>('idle');
 
   const { data: playFee } = useReadContract({
     address: GAME_CONTRACT_ADDRESS,
@@ -50,11 +53,21 @@ export default function SurvivorStatus() {
   useEffect(() => {
     if (typeof window !== 'undefined') {
       const stored = localStorage.getItem('omega_minted_survivor');
-      if (stored === 'true' || txHash) {
+      if (stored === 'true') {
         setHasMinted(true);
       }
     }
   }, [txHash]);
+
+  useEffect(() => {
+    if (txHash && !isConfirmed && !isReverted) { setMintState('submitted'); }
+    if (isConfirmed) {
+      setMintState('confirmed');
+      setHasMinted(true);
+      if (typeof window !== 'undefined') localStorage.setItem('omega_minted_survivor', 'true');
+    }
+    if (isReverted || mintError) { setMintState('reverted'); }
+  }, [isConfirmed, isReverted, mintError, txHash]);
 
   const handleMintSurvivor = () => {
     if (!playFee) return;
@@ -66,10 +79,7 @@ export default function SurvivorStatus() {
         args: [BigInt(100)],
         value: playFee,
       });
-      if (typeof window !== 'undefined') {
-        localStorage.setItem('omega_minted_survivor', 'true');
-        setHasMinted(true);
-      }
+      setMintState('submitted');
     } catch (err) {
       console.error('Mint error:', err);
     }
@@ -185,8 +195,8 @@ export default function SurvivorStatus() {
       {/* Transaction hash notice if available */}
       {txHash && (
         <div className="mt-3 pt-3 border-t border-[#0052FF]/30 text-center">
-          <p className="text-[11px] font-mono text-[#10B981]">
-            ✓ Survivor Mint Confirmed on Base!{' '}
+          <p className={`text-[11px] font-mono ${mintState === 'confirmed' ? 'text-[#10B981]' : mintState === 'reverted' ? 'text-red-300' : 'text-[#F3E5AB]'}`}>
+            {mintState === 'confirmed' ? '✓ Survivor mint confirmed on Base.' : mintState === 'reverted' ? 'Transaction reverted; survivor not marked minted.' : isConfirming ? 'Transaction submitted; awaiting Base confirmation…' : 'Transaction submitted; awaiting receipt.'}{' '}
             <a
               href={`https://basescan.org/tx/${txHash}`}
               target="_blank"
@@ -196,6 +206,7 @@ export default function SurvivorStatus() {
               View on BaseScan ↗
             </a>
           </p>
+          {receipt && <p className="mt-1 text-[10px] font-mono text-white/50">Receipt status: {receipt.status}</p>}
         </div>
       )}
     </div>

@@ -6,6 +6,8 @@ type RealmCue = "start" | "success" | "warning" | "failure" | "win";
 
 export function useRealmEventSound() {
   const contextRef = useRef<AudioContext | null>(null);
+  const nodesRef = useRef<OscillatorNode[]>([]);
+  const cleanupTimerRef = useRef<number | null>(null);
   const [muted, setMuted] = useState(() => (
     typeof window !== "undefined" && window.localStorage.getItem("omega_audio_muted") === "true"
   ));
@@ -30,6 +32,9 @@ export function useRealmEventSound() {
         win: [392, 523, 659, 784],
       };
       const now = context.currentTime;
+      nodesRef.current.forEach((node) => { try { node.stop(); } catch { /* already stopped */ } });
+      nodesRef.current = [];
+      if (cleanupTimerRef.current !== null) window.clearTimeout(cleanupTimerRef.current);
       const master = context.createGain();
       master.gain.setValueAtTime(0.0001, now);
       master.gain.exponentialRampToValueAtTime(0.11, now + 0.015);
@@ -49,7 +54,9 @@ export function useRealmEventSound() {
         gain.connect(master);
         oscillator.start(start);
         oscillator.stop(start + 0.45);
+        nodesRef.current.push(oscillator);
       });
+      cleanupTimerRef.current = window.setTimeout(() => { nodesRef.current = []; }, cue === "win" ? 1500 : 600);
     } catch {
       // Audio is an enhancement; blocked or unavailable contexts never affect gameplay.
     }
@@ -64,6 +71,9 @@ export function useRealmEventSound() {
   }, []);
 
   useEffect(() => () => {
+    if (cleanupTimerRef.current !== null) window.clearTimeout(cleanupTimerRef.current);
+    nodesRef.current.forEach((node) => { try { node.stop(); } catch { /* already stopped */ } });
+    nodesRef.current = [];
     if (contextRef.current && contextRef.current.state !== "closed") void contextRef.current.close();
   }, []);
 

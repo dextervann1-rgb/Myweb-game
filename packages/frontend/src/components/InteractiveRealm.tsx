@@ -1,8 +1,9 @@
 "use client";
+/* eslint-disable react-hooks/set-state-in-effect */
 
 import React, { useState, useEffect } from 'react';
-import { useAccount, useConnect, useDisconnect, useWriteContract, useReadContract } from 'wagmi';
-import { Shield, Swords, Terminal, Wallet, Sparkles, Check, Flame, Trophy, PartyPopper, Volume2, VolumeX, Bot, ShieldAlert, LifeBuoy } from 'lucide-react';
+import { useAccount, useConnect, useDisconnect, useWriteContract, useReadContract, useWaitForTransactionReceipt } from 'wagmi';
+import { Shield, Swords, Terminal, Wallet, Sparkles, Check, Flame, Trophy, Volume2, VolumeX, Bot, LifeBuoy } from 'lucide-react';
 import DynamicDexDashboard from './DynamicDexDashboard';
 import GoldConfettiCelebration from './GoldConfettiCelebration';
 import SurvivalRun from './SurvivalRun';
@@ -74,47 +75,48 @@ export default function InteractiveRealm() {
   const { connect, connectors } = useConnect();
   const { disconnect } = useDisconnect();
   const { writeContract, isPending, data: hash, error } = useWriteContract();
+  const { data: receipt, isLoading: isConfirming, isSuccess: isConfirmed, isError: isReverted } = useWaitForTransactionReceipt({ hash });
 
   const [selectedClass, setSelectedClass] = useState<string>('warrior');
   const [newScoreInput, setNewScoreInput] = useState<string>('100');
   const [celebrationActive, setCelebrationActive] = useState<boolean>(false);
   const [simulatedTxHash, setSimulatedTxHash] = useState<string | null>(null);
+  const [submissionState, setSubmissionState] = useState<'idle' | 'preview' | 'submitted' | 'confirmed' | 'reverted'>('idle');
+  const [scoreError, setScoreError] = useState<string | null>(null);
 
   // Audio Hook: Plays triumphant fanfare sound effect on successful mint celebration
   const {
     playTriumphantSound,
     stopSound,
-    isPlaying: isSoundPlaying,
     isMuted,
     toggleMute,
   } = useTriumphantSound();
 
   const selectedSurvivorClass = SURVIVOR_CLASSES.find((c) => c.id === selectedClass) || SURVIVOR_CLASSES[0];
 
-  // Auto-trigger celebratory gold confetti shower and audio fanfare when transaction hash is confirmed
+  // A transaction hash only means the wallet accepted the request. Celebrate and persist only after receipt success.
   useEffect(() => {
-    if (hash) {
+    if (hash && !isConfirmed && !isReverted) setSubmissionState('submitted');
+    if (isConfirmed) {
+      setSubmissionState('confirmed');
       setCelebrationActive(true);
       playTriumphantSound();
       if (typeof window !== 'undefined') {
         localStorage.setItem('omega_minted_survivor', 'true');
       }
     }
-  }, [hash, playTriumphantSound]);
+    if (isReverted) setSubmissionState('reverted');
+  }, [hash, isConfirmed, isReverted, playTriumphantSound]);
 
   const triggerCelebration = (isSimulated = false) => {
-    if (isSimulated || !hash) {
-      const mockHash = `0x${Array.from({ length: 64 }, () => Math.floor(Math.random() * 16).toString(16)).join('')}`;
-      setSimulatedTxHash(mockHash);
-    }
+    if (!isSimulated && !isConfirmed) return;
+    if (isSimulated) setSubmissionState('preview');
+    if (isSimulated) setSimulatedTxHash(null);
     setCelebrationActive(true);
     playTriumphantSound();
-    if (typeof window !== 'undefined') {
-      localStorage.setItem('omega_minted_survivor', 'true');
-    }
   };
 
-  const { data: currentScore, refetch: refetchScore } = useReadContract({
+  const { data: currentScore } = useReadContract({
     address: GAME_CONTRACT_ADDRESS,
     abi: GAME_CONTRACT_ABI,
     functionName: 'score',
@@ -127,17 +129,28 @@ export default function InteractiveRealm() {
   });
 
   const handleUpdateScore = () => {
-    if (!newScoreInput || !playFee) return;
+    const score = Number(newScoreInput);
+    if (!Number.isSafeInteger(score) || score < 0 || score > 1_000_000) {
+      setScoreError('Enter a whole-number score from 0 to 1,000,000.');
+      return;
+    }
+    if (!playFee) {
+      setScoreError('The Base play fee is unavailable. Try again when the network is reachable.');
+      return;
+    }
+    setScoreError(null);
+    setSubmissionState('submitted');
     try {
       writeContract({
         address: GAME_CONTRACT_ADDRESS,
         abi: GAME_CONTRACT_ABI,
         functionName: 'updateScore',
-        args: [BigInt(newScoreInput)],
+        args: [BigInt(score)],
         value: playFee,
       });
     } catch (e) {
-      console.error(e);
+      setSubmissionState('reverted');
+      setScoreError(e instanceof Error ? e.message : 'Wallet rejected the score submission.');
     }
   };
 
@@ -402,21 +415,17 @@ export default function InteractiveRealm() {
                   </p>
 
                   {hash && (
-                    <div className="p-3 rounded-lg bg-[#10B981]/10 border border-[#10B981]/40 text-center text-xs font-mono text-[#10B981] space-y-2">
-                      <p className="font-bold flex items-center justify-center gap-1 text-[#10B981]">
-                        <Check className="w-4 h-4" /> Survivor Sealed on Base Mainnet!
+                    <div className={`p-3 rounded-lg text-center text-xs font-mono space-y-2 ${submissionState === 'confirmed' ? 'bg-[#10B981]/10 border border-[#10B981]/40 text-[#10B981]' : submissionState === 'reverted' ? 'bg-red-500/10 border border-red-500/30 text-red-300' : 'bg-[#D4AF37]/10 border border-[#D4AF37]/40 text-[#F3E5AB]'}`}>
+                      <p className="font-bold flex items-center justify-center gap-1">
+                        {submissionState === 'confirmed' ? <><Check className="w-4 h-4" /> Score confirmed on Base Mainnet</> : submissionState === 'reverted' ? 'Score transaction reverted' : isConfirming ? 'Score submitted • awaiting Base confirmation…' : 'Score submitted • awaiting receipt' }
                       </p>
+                      {receipt && <p className="text-[10px] opacity-70">Receipt status: {receipt.status}</p>}
                       <div className="flex items-center justify-center gap-3 flex-wrap">
                         <a
                           href={`https://basescan.org/tx/${hash}`}
                           target="_blank"
                           rel="noreferrer"
                           className="underline text-[#60A5FA] block"
-                          onClick={() => {
-                            if (typeof window !== 'undefined') {
-                              localStorage.setItem('omega_minted_survivor', 'true');
-                            }
-                          }}
                         >
                           View on BaseScan ↗
                         </a>
@@ -432,6 +441,9 @@ export default function InteractiveRealm() {
                     </div>
                   )}
 
+                  {scoreError && (
+                    <div className="p-3 rounded-lg bg-red-500/10 border border-red-500/30 text-center text-xs font-mono text-red-300">{scoreError}</div>
+                  )}
                   {error && (
                     <div className="p-3 rounded-lg bg-red-500/10 border border-red-500/30 text-center text-xs font-mono text-red-400">
                       Error: {error.message.slice(0, 80)}...
