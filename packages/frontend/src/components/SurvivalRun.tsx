@@ -1,13 +1,13 @@
 "use client";
 /* eslint-disable react-hooks/set-state-in-effect */
 
-import React, { useCallback, useEffect, useMemo, useState } from "react";
+import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Flame, HeartPulse, Leaf, LockKeyhole, RotateCcw, Shield, Sparkles, Swords, Trophy, Volume2, VolumeX, Zap } from "lucide-react";
 import { useRealmEventSound } from "../hooks/useRealmEventSound";
 
 type RunPhase = "ready" | "running" | "won" | "lost";
 type SurvivorClass = "warrior" | "steward" | "sentinel" | "psalmist";
-type ActionId = "scout" | "fortify" | "harvest";
+type ActionId = "scout" | "fortify" | "harvest" | "timeout";
 interface RunState { phase: RunPhase; round: number; health: number; honor: number; resources: number; score: number; streak: number; bestStreak: number; log: string; }
 interface RunRecord { date: string; score: number; won: boolean; bestStreak: number; classId: SurvivorClass; seed: number; }
 
@@ -56,14 +56,16 @@ export default function SurvivalRun({ selectedClass, onSelectClass, onRequestWal
   const begin = () => { setState({ ...INITIAL_STATE, phase: "running", log: `Daily seed ${seed}: make one decision before the timer expires.` }); setSecondsLeft(ROUND_SECONDS); playCue("start"); };
   const chooseAction = useCallback((action: ActionId) => {
     if (state.phase !== "running") return;
-    const clean = action === scene.best; const sentinelShield = activeClass === "sentinel" && state.streak === 0 && !clean; const nextStreak = clean ? state.streak + 1 : 0;
+    const timedOut = action === "timeout"; const clean = !timedOut && action === scene.best; const sentinelShield = activeClass === "sentinel" && state.streak === 0 && !clean; const nextStreak = clean ? state.streak + 1 : 0;
     let health = Math.max(0, state.health + (clean ? 0 : sentinelShield ? 0 : -22)); let honor = state.honor + (clean ? 12 + (activeClass === "warrior" ? 10 : 0) : 2);
     const resources = Math.max(0, state.resources + (action === "harvest" && clean ? 1 + (activeClass === "steward" ? 1 : 0) : action === "fortify" && clean ? 1 : -1)); let score = state.score + (clean ? 100 + state.streak * 30 : 20);
     if (activeClass === "psalmist" && clean) { score += 25; honor += 2; } if (resources === 0) health = Math.max(0, health - 8);
-    const next: RunState = { ...state, round: state.round + 1, health, honor, resources, score, streak: nextStreak, bestStreak: Math.max(state.bestStreak, nextStreak), log: clean ? `Clean decision. +${score - state.score} score; ${classConfig.name} perk applied.` : sentinelShield ? "Sentinel aura absorbed the mistake." : "The realm bites back. Recover your streak." };
+    const next: RunState = { ...state, round: state.round + 1, health, honor, resources, score, streak: nextStreak, bestStreak: Math.max(state.bestStreak, nextStreak), log: timedOut ? "Time expired. The realm counts it as a mistake." : clean ? `Clean decision. +${score - state.score} score; ${classConfig.name} perk applied.` : sentinelShield ? "Sentinel aura absorbed the mistake." : "The realm bites back. Recover your streak." };
     playCue(clean ? "success" : "warning"); if (next.round >= ROUND_LIMIT || next.health <= 0) finish(next); else { setState(next); setSecondsLeft(ROUND_SECONDS); }
   }, [activeClass, classConfig.name, finish, playCue, scene.best, state]);
-  useEffect(() => { if (state.phase !== "running") return; const timer = window.setInterval(() => { setSecondsLeft((current) => { if (current <= 1) { chooseAction("scout"); return ROUND_SECONDS; } return current - 1; }); }, 1000); return () => window.clearInterval(timer); }, [chooseAction, state.phase]);
+  const chooseActionRef = useRef(chooseAction);
+  useEffect(() => { chooseActionRef.current = chooseAction; }, [chooseAction]);
+  useEffect(() => { if (state.phase !== "running") return; const timer = window.setInterval(() => { setSecondsLeft((current) => { if (current <= 1) { chooseActionRef.current("timeout"); return ROUND_SECONDS; } return current - 1; }); }, 1000); return () => window.clearInterval(timer); }, [state.phase]);
   const reset = () => { setState(INITIAL_STATE); setSecondsLeft(ROUND_SECONDS); };
   const phaseLabel = state.phase === "ready" ? "READY" : state.phase === "running" ? `ROUND ${state.round + 1}/${ROUND_LIMIT}` : state.phase === "won" ? "RUN COMPLETE" : "RUN LOST";
 

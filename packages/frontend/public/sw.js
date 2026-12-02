@@ -1,6 +1,8 @@
 // Service Worker for Abba Divine Vision: ÒMEGA
-const CACHE_NAME = 'omega-cache-v1.3.0';
-const APP_SHELL = ['/', '/manifest.json', '/apple-touch-icon.png'];
+const CACHE_PREFIX = 'omega-cache-';
+const CACHE_NAME = `${CACHE_PREFIX}v1.4.0`;
+const OFFLINE_FALLBACK = '/offline.html';
+const APP_SHELL = ['/', OFFLINE_FALLBACK, '/manifest.json', '/apple-touch-icon.png'];
 
 self.addEventListener('install', (event) => {
   event.waitUntil(caches.open(CACHE_NAME).then(async (cache) => {
@@ -12,7 +14,7 @@ self.addEventListener('install', (event) => {
 });
 
 self.addEventListener('activate', (event) => {
-  event.waitUntil(caches.keys().then((names) => Promise.all(names.filter((name) => name !== CACHE_NAME).map((name) => caches.delete(name)))).then(() => self.clients.claim()));
+  event.waitUntil(caches.keys().then((names) => Promise.all(names.filter((name) => name.startsWith(CACHE_PREFIX) && name !== CACHE_NAME).map((name) => caches.delete(name)))).then(() => self.clients.claim()));
 });
 
 self.addEventListener('fetch', (event) => {
@@ -29,7 +31,7 @@ self.addEventListener('fetch', (event) => {
       return response;
     } catch {
       if (cached) return cached;
-      if (isNavigation) return (await caches.match('/')) || new Response('Offline — reconnect to load ÒMEGA.', { status: 503, headers: { 'Content-Type': 'text/plain; charset=utf-8' } });
+      if (isNavigation) return (await caches.match(OFFLINE_FALLBACK)) || new Response('Offline — reconnect to load ÒMEGA.', { status: 503, headers: { 'Content-Type': 'text/plain; charset=utf-8' } });
       return new Response('', { status: 504, statusText: 'Offline' });
     }
   })());

@@ -2,7 +2,8 @@
 /* eslint-disable react-hooks/set-state-in-effect */
 
 import React, { useState, useEffect } from 'react';
-import { useAccount, useConnect, useDisconnect, useWriteContract, useReadContract, useWaitForTransactionReceipt } from 'wagmi';
+import { useAccount, useChainId, useConnect, useDisconnect, useSwitchChain, useWriteContract, useReadContract, useWaitForTransactionReceipt } from 'wagmi';
+import { base } from 'wagmi/chains';
 import { Shield, Swords, Terminal, Sparkles, Check, Flame, Trophy, Volume2, VolumeX, Bot, LifeBuoy } from 'lucide-react';
 import DynamicDexDashboard from './DynamicDexDashboard';
 import GoldConfettiCelebration from './GoldConfettiCelebration';
@@ -34,6 +35,14 @@ const GAME_CONTRACT_ABI = [
 ] as const;
 
 const GAME_CONTRACT_ADDRESS = '0x8f3Cf7ad23Cd3CaDbD9735AFF958023D60c2d460' as const;
+
+function safeWalletError(error: unknown, fallback: string) {
+  const message = error instanceof Error ? error.message.toLowerCase() : '';
+  if (message.includes('user rejected') || message.includes('user denied')) return 'Wallet request was cancelled.';
+  if (message.includes('already pending')) return 'Your wallet already has a request waiting for approval.';
+  if (message.includes('not found') || message.includes('no provider')) return 'No compatible wallet was found in this browser.';
+  return fallback;
+}
 
 const SURVIVOR_CLASSES = [
   {
@@ -72,7 +81,9 @@ const SURVIVOR_CLASSES = [
 
 export default function InteractiveRealm() {
   const { address, isConnected } = useAccount();
-  const { connect, connectors } = useConnect();
+  const { connect, connectors, error: connectionError } = useConnect();
+  const chainId = useChainId();
+  const { switchChain } = useSwitchChain();
   const { disconnect } = useDisconnect();
   const { writeContract, isPending, data: hash, error } = useWriteContract();
   const { data: receipt, isLoading: isConfirming, isSuccess: isConfirmed, isError: isReverted } = useWaitForTransactionReceipt({ hash });
@@ -138,6 +149,11 @@ export default function InteractiveRealm() {
       setScoreError('The Base play fee is unavailable. Try again when the network is reachable.');
       return;
     }
+    if (chainId !== base.id) {
+      setScoreError('Switch your wallet to Base Mainnet before submitting a score.');
+      if (switchChain) switchChain({ chainId: base.id });
+      return;
+    }
     setScoreError(null);
     setSubmissionState('submitted');
     try {
@@ -157,8 +173,17 @@ export default function InteractiveRealm() {
   const formattedFee = playFee ? (Number(playFee) / 1e18).toFixed(4) : '0.0001';
 
   const requestWalletSubmission = () => {
-    const connector = connectors[0];
-    if (connector) connect({ connector });
+    const connector = connectors.find((candidate) => candidate.ready) ?? connectors[0];
+    if (!connector) {
+      setScoreError('No compatible wallet connector is available. You can keep playing offline.');
+      return;
+    }
+    setScoreError(null);
+    try {
+      connect({ connector });
+    } catch (connectionFailure) {
+      setScoreError(safeWalletError(connectionFailure, 'Wallet connection could not be started.'));
+    }
   };
 
   return (
@@ -413,9 +438,9 @@ export default function InteractiveRealm() {
                   {scoreError && (
                     <div className="p-3 rounded-lg bg-red-500/10 border border-red-500/30 text-center text-xs font-mono text-red-300">{scoreError}</div>
                   )}
-                  {error && (
+                  {(error || connectionError) && (
                     <div className="p-3 rounded-lg bg-red-500/10 border border-red-500/30 text-center text-xs font-mono text-red-400">
-                      Error: {error.message.slice(0, 80)}...
+                      {safeWalletError(error || connectionError, 'Wallet action failed.')}
                     </div>
                   )}
                 </div>

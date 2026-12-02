@@ -1,7 +1,7 @@
 "use client";
 
 import React from 'react';
-import { ExternalLink, Sparkles, ShieldCheck, Lock, FileText, CheckCircle2, Crown, Heart, Scale } from 'lucide-react';
+import { ExternalLink, CheckCircle2, Crown, Heart, Scale } from 'lucide-react';
 
 function GithubIcon(props: React.SVGProps<SVGSVGElement>) {
   return (
@@ -73,6 +73,10 @@ export default function Footer() {
           >
             Support: support@vannfamilyventures.com
           </a>
+          <span className="text-[#F5F1E8]/20">•</span>
+          <a href="/privacy" className="hover:text-[#D4AF37] transition-colors">Privacy</a>
+          <span className="text-[#F5F1E8]/20">•</span>
+          <a href="/terms" className="hover:text-[#D4AF37] transition-colors">Terms</a>
         </div>
 
         {/* GitHub dextervann1-rgb & Social / Resource Links */}
@@ -123,7 +127,7 @@ export default function Footer() {
           </p>
           <p className="text-xs font-serif italic text-[#D4AF37] flex items-center justify-center gap-1">
             <Heart className="w-3 h-3 text-[#D4AF37] fill-[#D4AF37]" />
-            "For from Him and through Him and for Him are all things. To Him be the glory forever. <span className="font-bold not-italic font-sans text-white">Thank you Jesus.</span>"
+            &quot;For from Him and through Him and for Him are all things. To Him be the glory forever. <span className="font-bold not-italic font-sans text-white">Thank you Jesus.</span>&quot;
           </p>
         </div>
 
