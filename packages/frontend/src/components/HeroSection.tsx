@@ -1,8 +1,7 @@
 "use client";
 
 import React from 'react';
-import { Shield, BookOpen, Sparkles, CheckCircle2 } from 'lucide-react';
-import SurvivorStatus from './SurvivorStatus';
+import { Shield, BookOpen, Sparkles } from 'lucide-react';
 
 export default function HeroSection() {
   const scrollTo = (id: string) => {
@@ -65,8 +64,22 @@ export default function HeroSection() {
           </button>
         </div>
 
-        {/* Survivor Status Card with Base Blue Wallet Connect & Mint Button */}
-        <SurvivorStatus />
+        <div className="w-full max-w-3xl rounded-2xl border border-[#D4AF37]/25 bg-[#090D16]/80 px-4 py-4 text-left shadow-[0_0_20px_rgba(212,175,55,0.08)] sm:px-6">
+          <p className="mb-3 text-center text-[10px] font-mono font-bold uppercase tracking-[0.18em] text-[#D4AF37]">Your first passage</p>
+          <ol className="grid grid-cols-2 gap-3 text-[11px] font-mono text-[#F5F1E8]/75 sm:grid-cols-4">
+            {[
+              ['01', 'Choose class'],
+              ['02', 'Start 4-round run'],
+              ['03', 'Finish or retry'],
+              ['04', 'Submit wallet score (optional)'],
+            ].map(([number, label]) => (
+              <li key={number} className="flex items-center gap-2">
+                <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full border border-[#D4AF37]/50 text-[10px] font-bold text-[#D4AF37]">{number}</span>
+                <span>{label}</span>
+              </li>
+            ))}
+          </ol>
+        </div>
 
         {/* Chain Badge Under CTA */}
         <div className="flex items-center gap-3 px-5 py-2.5 rounded-full bg-[#090D16]/80 border border-[#F5F1E8]/10 text-xs sm:text-sm font-sans text-[#F5F1E8]/70">

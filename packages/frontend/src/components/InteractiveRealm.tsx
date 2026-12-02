@@ -3,7 +3,7 @@
 
 import React, { useState, useEffect } from 'react';
 import { useAccount, useConnect, useDisconnect, useWriteContract, useReadContract, useWaitForTransactionReceipt } from 'wagmi';
-import { Shield, Swords, Terminal, Wallet, Sparkles, Check, Flame, Trophy, Volume2, VolumeX, Bot, LifeBuoy } from 'lucide-react';
+import { Shield, Swords, Terminal, Sparkles, Check, Flame, Trophy, Volume2, VolumeX, Bot, LifeBuoy } from 'lucide-react';
 import DynamicDexDashboard from './DynamicDexDashboard';
 import GoldConfettiCelebration from './GoldConfettiCelebration';
 import SurvivalRun from './SurvivalRun';
@@ -156,6 +156,11 @@ export default function InteractiveRealm() {
 
   const formattedFee = playFee ? (Number(playFee) / 1e18).toFixed(4) : '0.0001';
 
+  const requestWalletSubmission = () => {
+    const connector = connectors[0];
+    if (connector) connect({ connector });
+  };
+
   return (
     <section id="play-alpha" className="py-20 px-4 sm:px-6 lg:px-8 max-w-7xl mx-auto relative">
       {/* Celebratory Gold Confetti Shower Animation with Triumphant Sound Effect */}
@@ -236,46 +241,10 @@ export default function InteractiveRealm() {
         </div>
 
         {/* Offline-first mini run. Completion is deliberately independent from wallet/mint confirmation. */}
-        <SurvivalRun selectedClass={selectedClass} onSelectClass={setSelectedClass} />
+        <SurvivalRun selectedClass={selectedClass} onSelectClass={setSelectedClass} onRequestWallet={requestWalletSubmission} />
 
-        {/* Wallet Connection / Alpha Interaction */}
-        {!isConnected ? (
-          <div className="max-w-xl mx-auto text-center p-8 rounded-2xl bg-[#080B12] border border-[#D4AF37]/30 space-y-6">
-            <div className="w-16 h-16 rounded-2xl bg-[#D4AF37]/10 border border-[#D4AF37]/40 flex items-center justify-center text-[#D4AF37] mx-auto">
-              <Wallet className="w-8 h-8" />
-            </div>
-            <h3 className="text-2xl font-bold text-[#F5F1E8] uppercase">
-              CONNECT WALLET TO ENTER
-            </h3>
-            <p className="text-sm text-[#F5F1E8]/70 font-sans">
-              Connect your Web3 wallet to mint your Survivor, participate in Cycle 0, and record your score on Base.
-            </p>
-
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-2">
-              {connectors.map((connector) => (
-                <button
-                  key={connector.uid}
-                  onClick={() => connect({ connector })}
-                  className="py-3 px-4 rounded-xl bg-[#0052FF] hover:bg-[#0042CC] text-white font-bold text-xs uppercase tracking-wider transition-all shadow-md flex items-center justify-center gap-2 cursor-pointer"
-                >
-                  <span>Connect {connector.name}</span>
-                </button>
-              ))}
-            </div>
-
-            {/* Instant Test Preview for Mint Celebration */}
-            <div className="pt-2 border-t border-[#F5F1E8]/10">
-              <button
-                type="button"
-                onClick={() => triggerCelebration(true)}
-                className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-gradient-to-r from-[#D4AF37]/20 via-[#FFD700]/15 to-[#D4AF37]/20 hover:from-[#D4AF37]/30 hover:to-[#FFD700]/30 border border-[#D4AF37]/60 text-xs font-mono font-bold text-[#F3E5AB] uppercase tracking-wider transition-all shadow-[0_0_20px_rgba(212,175,55,0.2)] cursor-pointer"
-              >
-                <Sparkles className="w-4 h-4 text-[#FFD700]" />
-                <span>PREVIEW SURVIVOR MINT (GOLD CONFETTI SHOWER)</span>
-              </button>
-            </div>
-          </div>
-        ) : (
+        {/* Wallet submission is optional; the completed run above opens the wallet flow. */}
+        {isConnected && (
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-8">
             
             {/* Left Column: Survivor Class Selector */}
